@@ -132,7 +132,7 @@ export default function ProductDetail() {
         // update the cart badge
 
         dispatch(
-            addToCart({ ...product, quantity: stock })
+            addToCart({ ...product, variantId: selectVariantByColor.id, quantity: stock })
         )
 
     }

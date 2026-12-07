@@ -28,7 +28,8 @@ export default function CartPage() {
     const user = useSelector(state => state.auth.user);
 
     const [items, setItems] = useState([]);
-    const [total, setTotal] = useState(0);
+    // derived from items, so it updates whenever a quantity changes
+    const total = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
     const navigate = useNavigate();
 
@@ -37,10 +38,6 @@ export default function CartPage() {
         if (user?.id) {
             getCartByUserId(user.id).then((res) => {
                 setItems(res.data.items);
-                const totalVal = res.data.items.reduce((sum, item) => {
-                    return sum + (item.price * item.quantity)
-                }, 0);
-                setTotal(totalVal);
             }).catch((err) => {
                 console.log(err);
             })
@@ -54,10 +51,6 @@ export default function CartPage() {
     function getListCartItem(userId) {
         getCartByUserId(userId).then((res) => {
             setItems(res.data.items);
-            const totalVal = res.data.items.reduce((sum, item) => {
-                return sum + (item.price * item.quantity)
-            }, 0);
-            setTotal(totalVal);
         }).catch((err) => {
             console.log(err);
         })
@@ -72,9 +65,16 @@ export default function CartPage() {
         }
         await removeCartItemSelected(cartItem);
 
-        dispatch(removeItem({ id: item.id }))
+        dispatch(removeItem({ variantId: item.variantId }))
         // removeItem(item);
         getListCartItem(user.id);
+    }
+
+    // keep the line price and the subtotal in step with the quantity selector
+    const handleQuantityChange = (variantId, quantity) => {
+        setItems((prev) => prev.map((i) =>
+            i.variantId === variantId ? { ...i, quantity } : i
+        ));
     }
 
     if (items.length === 0) {
@@ -98,7 +98,7 @@ export default function CartPage() {
                 {/* LEFT SIDE - CART ITEMS */}
                 <Grid item xs={12} md={8}>
                     {items.map((item) => (
-                        <Card key={item.id} sx={{ mb: 2 }}>
+                        <Card key={item.variantId} sx={{ mb: 2 }}>
                             <CardContent sx={{ display: "flex", gap: 3, alignItems: "center" }}>
                                 {/* image url */}
                                 <Box
@@ -127,6 +127,7 @@ export default function CartPage() {
                                     variantId={item.variantId}
                                     userId={user?.id}
                                     quantity={item.quantity}
+                                    onQuantityChange={handleQuantityChange}
                                 />
 
                                 {/* total price */}

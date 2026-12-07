@@ -245,7 +245,7 @@ export default function Checkout() {
 
                                 <TableBody>
                                     {items.map((item) => (
-                                        <TableRow key={item.id}>
+                                        <TableRow key={item.variantId}>
 
                                             {/* Image */}
                                             <TableCell align="center">

@@ -16,7 +16,7 @@ const cartSlice = createSlice({
          */
         addToCart(state, action) {
             const existing = state.items.find(
-                (i) => i.id === action.payload.id
+                (i) => i.variantId === action.payload.variantId
             );
             if (existing) {
                 existing.quantity += action.payload.quantity || 1;
@@ -26,7 +26,7 @@ const cartSlice = createSlice({
         },
         addListToCart(state, action) {
             action.payload.forEach(item => {
-                const existing = state.items.find(i => i.id === item.id);
+                const existing = state.items.find(i => i.variantId === item.variantId);
 
                 if (existing) {
                     existing.quantity += item.quantity || 1;
@@ -36,15 +36,15 @@ const cartSlice = createSlice({
             });
         },
         updateQuantity(state, action) {
-            const { id, quantity } = action.payload;
-            const item = state.items.find((i) => i.id === id);
+            const { variantId, quantity } = action.payload;
+            const item = state.items.find((i) => i.variantId === variantId);
             if (item && quantity >= 1) {
                 item.quantity = quantity;
             }
         },
         removeItem(state, action) {
             state.items = state.items.filter(
-                (i) => i.id !== action.payload.id
+                (i) => i.variantId !== action.payload.variantId
             );
         },
         clearCart(state) {

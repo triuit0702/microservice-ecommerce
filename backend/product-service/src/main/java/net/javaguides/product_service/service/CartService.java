@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,6 +56,31 @@ public class CartService {
                 return -1
             end
             return redis.call('HINCRBY', KEYS[1], ARGV[1], quantityFromRequest)
+            """, Long.class);
+
+    private static final long RESULT_ITEM_NOT_IN_CART = -3L;
+
+    /**
+     * KEYS[1] = cart:userId
+     * ARGV[1] = field (productId:variantId), ARGV[2] = new quantity, ARGV[3] = stock
+     * return new quantity (0 if removed), -3 if item is not in cart
+     */
+    private static final DefaultRedisScript<Long> UPDATE_QUANTITY_SCRIPT = new DefaultRedisScript<>("""
+            if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then
+                return -3
+            end
+            local newQty = tonumber(ARGV[2])
+            local stock = tonumber(ARGV[3])
+
+            if newQty <= 0 or stock <= 0 then
+                redis.call('HDEL', KEYS[1], ARGV[1])
+                return 0
+            end
+            if newQty > stock then
+                newQty = stock
+            end
+            redis.call('HSET', KEYS[1], ARGV[1], newQty)
+            return newQty
             """, Long.class);
 
     private String buildKey(Long userId) {
@@ -205,55 +229,40 @@ public class CartService {
     }
 
 
-    // TODO: 
+    /**
+     * Set the quantity of an item already in the cart (absolute value, not increment).
+     * Quantity <= 0 or out of stock removes the item; quantity above stock is capped to stock.
+     * @return new quantity in cart (0 if removed)
+     */
     public int updateQuantity(AddCartRequestDto request) {
-        // Lua script updates the cart quantity atomically
+        Integer quantityFromRequest = request.getQuantity();
+        if (quantityFromRequest == null) {
+            throw new CartException("Quantity is required", HttpStatus.BAD_REQUEST);
+        }
+
+        // stock quantity of the variant (from DB, never trust client)
+        Long variantId = parseVariantId(request.getVariantId());
+        int quantityFromDB = productVariantRepository.findById(variantId)
+                .map(ProductVariant::getStockQuantity)
+                .map(s -> Math.max(s, 0))
+                .orElseThrow(() -> new CartException("Product variant not found", HttpStatus.NOT_FOUND));
+
         String key = buildKey(request.getUserId());
         String field = request.getProductId() + ":" + request.getVariantId();
-//        String luaScript = "local userId=KEYS[1]" +
-//                "local field = KEYS[3]" +
-//                "local newQty = tonumber(ARGV[1]) " +
-//                "local stockCurr = tonumber(ARGV[2])" +
-//                "if newQty > stockCurr then " +
-//                "   newQty = stockCurr " +
-//                "elseif newQty <= 0" +
-//                "   redis.call("HDEL", "cart:" ..userId)"
-//                ;
 
-        String luaScript = """
+        Long result = redisTemplate.execute(
+                UPDATE_QUANTITY_SCRIPT,
+                StringRedisSerializer.UTF_8,
+                new GenericToStringSerializer<>(Long.class),
+                List.of(key),
+                field, String.valueOf(quantityFromRequest), String.valueOf(quantityFromDB));
 
-            local userId = KEYS[1]
-            local field = KEYS[2]
-            local newQty = tonumber(ARGV[1])
-            local stock = tonumber(ARGV[2])
-
-            if newQty > stock then
-                newQty = stock
-            elseif newQty <= 0 then
-                redis.call("HDEL", "cart:" .. userId, field)
-                return 0
-            end
-
-            redis.call("HSET", "cart:" .. userId, field, newQty)
-            return newQty
-            """;
-
-        DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>(luaScript, Long.class);
-
-        // KEYS
-        List<String> keys = Arrays.asList(request.getUserId().toString(), request.getProductId() + ":" + request.getVariantId());
-
-
-        // get current stock from redis
-        //TODO
-        int stock = 5;
-
-
-        // ARGV
-        Object[] args = new Object[]{request.getQuantity(), stock};
-
-        //excute script
-        Long result = redisTemplate.execute(redisScript, keys, args);
+        if (result == null) {
+            throw new CartException("Unable to update cart item", HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        if (result == RESULT_ITEM_NOT_IN_CART) {
+            throw new CartException("Item not found in cart", HttpStatus.NOT_FOUND);
+        }
         return result.intValue();
     }
 
