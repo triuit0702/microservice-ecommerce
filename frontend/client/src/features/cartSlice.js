@@ -19,7 +19,7 @@ const cartSlice = createSlice({
                 (i) => i.id === action.payload.id
             );
             if (existing) {
-                existing.quantity += 1;
+                existing.quantity += action.payload.quantity || 1;
             } else {
                 state.items.push(action.payload);
             }

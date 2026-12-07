@@ -81,7 +81,7 @@ export default function Navbar() {
 
 
 
-    }, [user?.id]);
+    }, [user?.id, dispatch]);
 
 
     return (

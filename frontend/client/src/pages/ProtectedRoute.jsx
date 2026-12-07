@@ -46,7 +46,7 @@ const ProtectedRoute = () => {
 
         checkAuth();
 
-    }, []);
+    }, [dispatch]);
 
     if (loading) {
         return <div>Loading...</div>;

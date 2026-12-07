@@ -1,12 +1,4 @@
 import axios from 'axios'
-//import { getErrorMessage } from '../utils/ToastHelper'
-
-let showToastGlobal = null
-
-
-export const injectToast = (showToast) => {
-    showToastGlobal = showToast
-}
 
 const BASE_URL = "http://localhost:9191"
 const REFRESH_URL = '/api/v1/user/auth/refresh'
@@ -78,12 +70,6 @@ axiosClient.interceptors.response.use(
         else if (status === 400) {
             // let the component handle it
             return Promise.reject(error);
-        }
-
-        // 5xx: server error -> toast
-        else if (status >= 500) {
-            // const message = getErrorMessage(error);
-            // showToastGlobal?.(message, "danger");
         }
         return Promise.reject(error)
     }

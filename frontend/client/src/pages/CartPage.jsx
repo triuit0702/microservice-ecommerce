@@ -48,7 +48,7 @@ export default function CartPage() {
             navigate(`/login`)
         }
 
-    }, [user]);
+    }, [user, navigate]);
 
 
     function getListCartItem(userId) {
